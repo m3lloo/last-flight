@@ -1,0 +1,18 @@
+// Makes the pictures for the news on television from the real people of the game: the reporter speaking (8 pictures), the man in the grey coat, and a blurred street.
+//   node tools/tv.mjs     (needs npm run dev)  ->  src/three/sets/tv.webp
+import { chromium } from 'playwright-core'; import { writeFileSync } from 'node:fs';
+const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] }), p = await b.newPage({ viewport: { width: 1280, height: 720 } }); p.on('pageerror', (e) => console.log('PAGE ERROR', e.message));
+await p.addInitScript(() => localStorage.setItem('lastflight.settings', JSON.stringify({ quality: 'high' }))); await p.goto('http://localhost:5299/?bot=1'); await p.waitForFunction(() => !!window.__lf);
+const url = await p.evaluate(async () => {
+  const S = window.__lf.stage, r = S.r, H = await import('/src/three/human.ts'), F = await import('/src/three/human/faces.ts'); await S.event({ t: 'stage', set: 'oran_quay', mood: '', cast: {}, music: 'none' }, { set: 'oran_quay', mood: '', music: 'none', actors: {} });
+  const out = document.createElement('canvas'); out.width = 4 * 256; out.height = 3 * 256; const x = out.getContext('2d'), cam = S.dir.cam.clone(), Scene = S.scene.constructor, Vec = S.you.constructor; r.setPixelRatio(1);
+  const people = async (id, n, x0, dist, low, tone) => { const sc = new Scene(), h = H.createHuman(id, 'high'); await F.facesReady(); sc.environment = S.scene.environment; sc.add(h.root); h.setPose('stand', 0); h.setEmotion('worried', 0); const u = h.light.u; u.uPAmb.value.setRGB(0.36, 0.33, 0.3); u.uPGnd.value.setRGB(0.16, 0.13, 0.1); u.uPDir.value[0].set(-0.5, 0.6, 0.8).normalize(); u.uPCol.value[0].setRGB(1.25, 1.05, 0.82); u.uPDir.value[1].set(0.9, 0.4, -0.5).normalize(); u.uPCol.value[1].setRGB(0.9, 0.7, 0.45);
+    let t = 1; for (let i = 0; i < 60; i++) h.update(1 / 30, (t += 1 / 30)); if (n > 1) h.speak('Please stay inside your homes. Close every window. We do not know the cause of these deaths.', 6);
+    const e = h.head(new Vec()); cam.fov = 20; cam.aspect = 1; cam.near = 0.1; cam.far = 20; cam.position.set(0, e.y - low, dist); cam.lookAt(0, e.y - low, 0); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); const old = r.getClearAlpha(); r.setClearAlpha(0); r.setRenderTarget(null); r.setSize(256, 256, false);
+    for (let k = 0; k < n; k++) { for (let i = 0; i < 9; i++) { h.lookAt(new Vec(0, e.y, dist)); h.update(1 / 30, (t += 1 / 30)); } r.clear(); r.render(sc, cam); const c = document.createElement('canvas'); c.width = c.height = 256; c.getContext('2d').drawImage(r.domElement, 0, 0); x.filter = tone; x.drawImage(c, ((x0 + k) % 4) * 256, Math.floor((x0 + k) / 4) * 256); x.filter = 'none'; }
+    r.setClearAlpha(old); };
+  await people('reporter', 8, 0, 2.5, 0.2, 'none'); await people('extra2', 1, 8, 4.3, 0.42, 'grayscale(.75) brightness(.72)');
+  // the street
+  const w = Object.values(S.set.b.views)[0]; cam.fov = 50; cam.aspect = 2; cam.near = 0.1; cam.far = 300; const g = (q) => (Array.isArray(q) ? new Vec(...q) : q); const from = g(w.eye), to = g(w.at); cam.position.copy(from); cam.lookAt(to); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); r.setSize(512, 256, false); r.render(S.scene, cam); const c = document.createElement('canvas'); c.width = 512; c.height = 256; c.getContext('2d').drawImage(r.domElement, 0, 0); x.filter = 'blur(2.5px) brightness(1.5)'; x.drawImage(c, 256, 512); x.filter = 'none';
+  return out.toDataURL('image/webp', 0.86); });
+const buf = Buffer.from(url.split(',')[1], 'base64'); writeFileSync('src/three/sets/tv.webp', buf); console.log('tv.webp', Math.round(buf.length / 1024), 'KB'); await b.close();

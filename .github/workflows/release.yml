@@ -1,0 +1,36 @@
+# Makes a GitHub release with a zip to play offline, when a version tag is pushed:  git tag v1.0.0 && git push origin v1.0.0
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: Zip and release
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - name: Zip
+        run: |
+          mkdir last-flight
+          cp dist/index.html LICENSE THIRD_PARTY_NOTICES.md last-flight/
+          zip -r last-flight.zip last-flight
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: gh release create "$TAG" last-flight.zip --title "LAST FLIGHT $TAG" --generate-notes --verify-tag

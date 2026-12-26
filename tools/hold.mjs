@@ -1,0 +1,7 @@
+// The first-person hand on its own, large: node tools/hold.mjs <quality> <out> [show]
+import { chromium } from 'playwright-core';
+const q = process.argv[2] ?? 'high', b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] }), p = await b.newPage({ viewport: { width: 1280, height: 720 } }); p.on('pageerror', (e) => console.log('PAGE ERROR', e.message)); p.on('console', (m) => { if (m.type() === 'error' && !/404/.test(m.text())) console.log(m.text().slice(0, 300)); });
+await p.goto('http://localhost:5299/face-dev.html?mode=one'); await p.waitForTimeout(800);
+await p.evaluate(async ({ q, show }) => { const T = await import('/node_modules/.vite/deps/three.js'), H = await import('/src/three/human.ts'); document.body.innerHTML = ''; const r = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(1280, 720); r.toneMapping = T.ACESFilmicToneMapping; document.body.append(r.domElement); const s = new T.Scene(); s.background = new T.Color('#4a525b'); const c = new T.PerspectiveCamera(50, 1280 / 720, 0.02, 10); s.add(c);
+  const h = H.createHands(0, q); h.show(show); c.add(h.root); const u = h.light.u; u.uPAmb.value.setRGB(0.3, 0.32, 0.36); u.uPDir.value[0].set(-0.5, 0.8, 0.6).normalize(); u.uPCol.value[0].set('#ffe2bd'); h.update(0.1, 0, 0); r.render(s, c); r.render(s, c); }, { q, show: process.argv[4] ?? 'boarding_pass' });
+await p.screenshot({ path: `shots/face/${process.argv[3] ?? 'ticket'}.png` }); await b.close();

@@ -1,0 +1,29 @@
+# Installed packages and build output (GitHub Actions builds the game itself)
+node_modules/
+dist/
+*.tsbuildinfo
+.vite/
+
+# Test pictures and logs
+shots/
+*.log
+
+# Private or only for the computer the game was made on
+PLAN.md
+PROGRESS.md
+docs/TEAM.md
+tools/report.ps1
+.env
+.env.*
+.claude/
+
+# Python
+__pycache__/
+*.pyc
+
+# System and editors
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/

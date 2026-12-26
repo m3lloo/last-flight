@@ -1,0 +1,18 @@
+// Takes the pictures for README.md from the running game, on High.   npm run dev, then: node tools/screenshots.mjs
+import { chromium } from 'playwright-core'; import { mkdirSync } from 'node:fs';
+const out = 'docs/screenshots'; mkdirSync(out, { recursive: true });
+const b = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] });
+const open = async () => { const p = await b.newPage({ viewport: { width: 1280, height: 720 } }); p.on('pageerror', (e) => console.log('PAGE ERROR', e.message)); await p.addInitScript(() => localStorage.setItem('lastflight.settings', JSON.stringify({ quality: 'high', textSpeed: 'instant' }))); await p.goto('http://localhost:5299/?bot=1'); await p.waitForFunction(() => !!window.__lf); return p; };
+const shot = async (p, name) => { await p.screenshot({ path: `${out}/${name}.jpg`, type: 'jpeg', quality: 86 }); console.log(name); };
+{ const p = await open(); await p.mouse.click(1000, 600); await p.waitForTimeout(2000); await p.keyboard.down('Space'); await p.waitForTimeout(1100); await p.keyboard.up('Space'); await p.waitForTimeout(5500); await shot(p, 'menu'); await p.close(); }
+// name, chapter, scene, the kind of moment to wait for, how many of them to pass first
+const jobs = [['terminal', 1, 'c1_gate', 'explore', 0], ['choice', 1, 'c1_gate', 'choice', 0], ['apron', 1, 'c1_apron', 'narr', 0], ['dialogue', 3, 'c3_night', 'say', 1], ['yard', 4, 'c4_soup', 'narr', 0], ['cabin', 2, 'c2_silence', 'say', 1]];
+for (const [name, chapter, id, kind, pass] of jobs) { const p = await open();
+  await p.evaluate(async ({ chapter, id }) => { await window.__lf.game.begin().catch(() => {}); const E = await import('/src/engine/state.ts'), sv = await import('/src/engine/save.ts'), s = E.newState({ name: 'Alex', pronouns: 'they', look: 1, background: 'mechanic', traveling: 'alone', regret: 'apology', value: 'protect' }, 'x');
+    if (chapter > 1) { for (const c of Object.keys(s.chars)) if (['daniel', 'maya', 'adrian', 'elena', 'noah', 'sofia', 'marcus', 'claire', 'ethan', 'victor', 'walter', 'tessa', 'halloran', 'priya'].includes(c)) s.chars[c].status = 'aboard'; for (const r of Object.values(s.rel)) { r.trust = 65; r.loyalty = 60; } } s.chapter = chapter; s.scene = id; s.pc = 0; sv.saveSlot('auto', s, { chapterTitle: '', place: '' }); window.__lf.game.continueGame(); }, { chapter, id });
+  let left = pass; const t = Date.now(), seen = []; let done = false;
+  while (Date.now() - t < 45000) { const k = await p.evaluate(() => { const u = window.__lf.getUI(); return u.busy ? '' : u.view?.k ?? ''; }); if (!k) { await p.waitForTimeout(80); continue; } if (seen.at(-1) !== k) seen.push(k);
+    if (k === kind || (kind === 'narr' && k === 'think')) { if (left-- <= 0) { if (k === 'explore') await p.evaluate(() => { const S = window.__lf.stage; S.you.set(8, 0, -2.5); S.yaw = 2.0; }); await p.waitForTimeout(k === 'explore' ? 3500 : 2600); await shot(p, name); done = true; break; } }
+    await p.evaluate(() => { const { game, getUI, stage } = window.__lf, v = getUI().view; if (!v) return; if (v.k === 'choice') game.choose(v.options.find((o) => !o.locked).id); else if (v.k === 'cut') game.skipCut(); else if (v.k === 'explore') { const o = [...v.talks, ...v.spots].find((x) => !x.used); if (o) game.goTo(o.key); else game.leave(); } else if (v.k === 'task') { if (stage.run) stage.finishRun(true); else game.finishTask({ win: true, score: 1 }); } else game.next(); }); await p.waitForTimeout(k === 'explore' ? 1200 : 60); }
+  if (!done) console.log('MISSED', name, seen.join(' ')); await p.close(); }
+await b.close();
